@@ -74,9 +74,11 @@ internal static class PublishOutput
         try
         {
             using var document = JsonDocument.Parse(File.ReadAllBytes(runtimeConfig), JsonOptions);
-            if (!document.RootElement.TryGetProperty("runtimeOptions", out options))
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("runtimeOptions", out options)
+                || options.ValueKind != JsonValueKind.Object)
             {
-                throw new ProducerException($"{Path.GetFileName(runtimeConfig)} has no runtimeOptions");
+                throw new ProducerException($"{Path.GetFileName(runtimeConfig)} has no runtimeOptions object");
             }
 
             options = options.Clone();
@@ -106,9 +108,25 @@ internal static class PublishOutput
     /// </summary>
     internal static HashSet<string> PackageFiles(string depsJson, string root)
     {
-        var files = new HashSet<string>(StringComparer.Ordinal);
         using var document = ParseDeps(depsJson);
-        var top = document.RootElement;
+        try
+        {
+            return PackageFiles(document.RootElement, root);
+        }
+        catch (InvalidOperationException unexpected)
+        {
+            throw new ProducerException($"{Path.GetFileName(depsJson)} is not a deps file: {unexpected.Message}");
+        }
+    }
+
+    private static HashSet<string> PackageFiles(JsonElement top, string root)
+    {
+        var files = new HashSet<string>(StringComparer.Ordinal);
+        if (top.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidOperationException("the root is not an object");
+        }
+
         if (!top.TryGetProperty("libraries", out var libraries) || !top.TryGetProperty("targets", out var targets))
         {
             return files;

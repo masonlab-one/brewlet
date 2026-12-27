@@ -72,6 +72,21 @@ public sealed class LayerStagingTests
         Assert.Contains("linked.json", refused.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(".")]
+    [InlineData("/root")]
+    public void Refuses_a_directory_link_before_walking_into_it(string target)
+    {
+        using var layout = new PublishLayout().ConsoleApp();
+        Directory.CreateSymbolicLink(Path.Combine(layout.Directory, "loop"), target == "." ? layout.Directory : target);
+        var output = Directory.CreateDirectory(Path.Combine(layout.Root, "out")).FullName;
+
+        var refused = Assert.Throws<ProducerException>(
+            () => LayerStaging.Stage(PublishOutput.Read(layout.Directory, null), output));
+
+        Assert.Equal("Symbolic links are not producer inputs: loop", refused.Message);
+    }
+
     private static string[] Files(string root) =>
         Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))

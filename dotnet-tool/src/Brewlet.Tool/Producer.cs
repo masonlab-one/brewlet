@@ -13,6 +13,13 @@ internal static class Producer
 
         var application = PublishOutput.Read(request.PublishDirectory, request.Entry);
         var launch = request.Launch is null ? null : LaunchDescriptor.Existing(request.Launch);
+        RequireOutside(application.Directory, ".brewlet", "Run dotnet brewlet from outside the publish directory");
+        RequireOutside(application.Directory, request.Store ?? BrewletCli.DefaultLayout(request.Image), "Choose a --store");
+        if (request.Result is not null)
+        {
+            RequireOutside(application.Directory, request.Result, "Choose a --result");
+        }
+
         var work = Directory.CreateDirectory(
             Path.Combine(".brewlet", "dotnet", "producer-" + Guid.NewGuid().ToString("N"))).FullName;
         try
@@ -39,6 +46,23 @@ internal static class Producer
         }
 
         return BrewletCli.Run(executable, BrewletCli.PushArguments(image, store, pushResult, insecure), verbose, log);
+    }
+
+    /// <summary>
+    /// Refuses an output inside the publish directory: it would be packaged, and the
+    /// staging directory's random name would change the layer digests on every build.
+    /// </summary>
+    private static void RequireOutside(string publishDirectory, string path, string fix)
+    {
+        var full = Path.GetFullPath(path);
+        var relative = Path.GetRelativePath(publishDirectory, full);
+        var outside = relative == ".."
+            || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+            || Path.IsPathRooted(relative);
+        if (!outside)
+        {
+            throw new ProducerException($"{full} is inside the publish directory {publishDirectory}. {fix} outside it.");
+        }
     }
 
     private static void RequireImage(string image)

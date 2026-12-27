@@ -29,13 +29,13 @@ public sealed class SampleAppIntegrationTests : IDisposable
             TextWriter.Null);
 
         Assert.Equal(0, status);
-        var digest = JsonDocument.Parse(File.ReadAllText(result)).RootElement.GetProperty("digest").GetString();
+        var digest = JsonElement.Parse(File.ReadAllText(result)).GetProperty("digest").GetString();
         foreach (var platform in new[] { "linux/amd64", "linux/arm64" })
         {
             Assert.Equal(0, Cli(brewlet!, "verify", $"{store}@{digest}", "--platform", platform).Status);
         }
 
-        var inspected = JsonDocument.Parse(Cli(brewlet!, "inspect", Image, "--store", store, "-o", "json").Output).RootElement;
+        var inspected = JsonElement.Parse(Cli(brewlet!, "inspect", Image, "--store", store, "-o", "json").Output);
         var launch = inspected.GetProperty("platforms")[0].GetProperty("launch").GetProperty("process");
         Assert.Equal(["/app/App.dll"], launch.GetProperty("args").EnumerateArray().Select(arg => arg.GetString()));
         Assert.Equal(0, launch.GetProperty("command").GetArrayLength());
@@ -47,7 +47,7 @@ public sealed class SampleAppIntegrationTests : IDisposable
              "--store", store, "--result", result, "--executable", brewlet!],
             TextWriter.Null,
             TextWriter.Null));
-        Assert.Equal(digest, JsonDocument.Parse(File.ReadAllText(result)).RootElement.GetProperty("digest").GetString());
+        Assert.Equal(digest, JsonElement.Parse(File.ReadAllText(result)).GetProperty("digest").GetString());
     }
 
     private string Publish()

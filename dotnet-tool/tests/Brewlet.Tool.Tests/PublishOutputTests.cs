@@ -106,6 +106,34 @@ public sealed class PublishOutputTests
         Assert.Contains("App.runtimeconfig.json is not valid JSON", refused.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("""{"runtimeOptions": null}""")]
+    [InlineData("""{"runtimeOptions": []}""")]
+    public void Refuses_a_runtimeconfig_of_the_wrong_shape(string json)
+    {
+        using var layout = new PublishLayout().File("App.runtimeconfig.json", json).File("App.dll");
+
+        var refused = Assert.Throws<ProducerException>(() => PublishOutput.Read(layout.Directory, null));
+
+        Assert.Contains("App.runtimeconfig.json has no runtimeOptions object", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("""{"libraries": [], "targets": {}}""")]
+    [InlineData("""{"libraries": {"Pkg/1.0.0": {"type": 1}}, "targets": {}}""")]
+    [InlineData("""{"libraries": {"Pkg/1.0.0": {"type": "package"}}, "targets": []}""")]
+    [InlineData("""{"libraries": {"Pkg/1.0.0": {"type": "package"}}, "targets": {"net10.0": {"Pkg/1.0.0": {"runtime": []}}}}""")]
+    public void Refuses_a_deps_file_of_the_wrong_shape_with_the_file_name(string json)
+    {
+        using var layout = new PublishLayout().RuntimeConfig("App", "Microsoft.NETCore.App").File("App.dll").File("App.deps.json", json);
+
+        var refused = Assert.Throws<ProducerException>(() => PublishOutput.Read(layout.Directory, null));
+
+        Assert.StartsWith("App.deps.json is not a deps file", refused.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Without_deps_json_everything_stays_with_the_application()
     {

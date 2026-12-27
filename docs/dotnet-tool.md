@@ -63,7 +63,9 @@ What `build` does:
 2. Refuses self-contained output (`includedFrameworks` in the runtime
    configuration) and output without a runtime configuration, such as Native
    AOT or single-file; package a Native AOT executable as a
-   [native workload](native.md).
+   [native workload](native.md). Also refuses a staging directory, `--store`
+   or `--result` inside the publish directory, because those files would be
+   packaged too: run the tool from outside it.
 3. Copies every file byte for byte into two layers that both map to `/app`:
    the runtime, native and resource assets of NuGet packages listed in
    `*.deps.json`, and everything else (the application's assemblies,

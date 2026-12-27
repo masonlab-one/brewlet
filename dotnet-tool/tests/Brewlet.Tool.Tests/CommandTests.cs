@@ -93,6 +93,25 @@ public sealed class CommandTests
         Assert.False(cli.Ran);
     }
 
+    [Theory]
+    [InlineData("--store", "oci")]
+    [InlineData("--result", "result.json")]
+    public void Outputs_inside_the_publish_directory_are_refused(string option, string name)
+    {
+        using var layout = new PublishLayout().ConsoleApp();
+        using var cli = new FakeBrewlet();
+        var inside = Path.Combine(layout.Directory, name);
+
+        var (status, _, error) = Run(
+            "build", "api:v1", "--publish-dir", layout.Directory, "--platform", "linux/amd64",
+            option, inside, "--executable", cli.Executable);
+
+        Assert.Equal(1, status);
+        Assert.Contains("is inside the publish directory", error, StringComparison.Ordinal);
+        Assert.False(cli.Ran);
+        Assert.False(Path.Exists(inside));
+    }
+
     [Fact]
     public void A_missing_cli_is_named_with_the_way_to_fix_it()
     {
