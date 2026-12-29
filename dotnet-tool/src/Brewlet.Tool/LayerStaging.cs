@@ -34,17 +34,12 @@ internal static class LayerStaging
 
         foreach (var entry in Entries(application.Directory))
         {
-            var relative = Path.GetRelativePath(application.Directory, entry.FullName).Replace('\\', '/');
-            if (entry.LinkTarget is not null)
-            {
-                throw new ProducerException($"Symbolic links are not producer inputs: {relative}");
-            }
-
             if (entry is DirectoryInfo)
             {
                 continue;
             }
 
+            var relative = Path.GetRelativePath(application.Directory, entry.FullName).Replace('\\', '/');
             var layer = dependencies is not null && application.PackageFiles.Contains(relative) ? dependencies : app;
             var target = Path.Combine(layer, relative.Replace('/', Path.DirectorySeparatorChar));
             var parent = Path.GetDirectoryName(target)!;
@@ -80,13 +75,34 @@ internal static class LayerStaging
         return new StagedLayers(app, dependencies);
     }
 
-    private static IEnumerable<FileSystemInfo> Entries(string root) =>
-        new DirectoryInfo(root).EnumerateFileSystemInfos("*", new EnumerationOptions
+    // Walks one directory at a time and refuses a link before descending, so a link to a
+    // directory the user cannot read, or back to the publish directory, is never followed.
+    private static IEnumerable<FileSystemInfo> Entries(string root)
+    {
+        var entries = new List<FileSystemInfo>();
+        var pending = new Stack<DirectoryInfo>();
+        pending.Push(new DirectoryInfo(root));
+        while (pending.Count > 0)
         {
-            RecurseSubdirectories = true,
-            AttributesToSkip = 0,
-            IgnoreInaccessible = false,
-        }).OrderBy(entry => entry.FullName, StringComparer.Ordinal);
+            var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false };
+            foreach (var entry in pending.Pop().EnumerateFileSystemInfos("*", options))
+            {
+                if (entry.LinkTarget is not null)
+                {
+                    var relative = Path.GetRelativePath(root, entry.FullName).Replace('\\', '/');
+                    throw new ProducerException($"Symbolic links are not producer inputs: {relative}");
+                }
+
+                entries.Add(entry);
+                if (entry is DirectoryInfo directory)
+                {
+                    pending.Push(directory);
+                }
+            }
+        }
+
+        return entries.OrderBy(entry => entry.FullName, StringComparer.Ordinal);
+    }
 
     private static void CreateDirectories(string layer, string directory, List<string> created)
     {
