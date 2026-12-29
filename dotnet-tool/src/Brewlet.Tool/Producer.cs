@@ -24,7 +24,7 @@ internal static class Producer
             Path.Combine(".brewlet", "dotnet", "producer-" + Guid.NewGuid().ToString("N"))).FullName;
         try
         {
-            var layers = LayerStaging.Stage(application, work);
+            var layers = Relative(LayerStaging.Stage(application, work));
             launch ??= LaunchDescriptor.Write(application.EntryAssembly, request.Process, work);
             var arguments = BrewletCli.BuildArguments(
                 request.Image, request.Store, request.Platforms, launch, layers, request.Result);
@@ -49,13 +49,27 @@ internal static class Producer
     }
 
     /// <summary>
+    /// The staged layers relative to the working directory: the CLI reads a colon in a layer
+    /// path as a platform separator, and an absolute path such as /work/team:api has one.
+    /// </summary>
+    private static StagedLayers Relative(StagedLayers layers) => layers with
+    {
+        Application = Path.GetRelativePath(Environment.CurrentDirectory, layers.Application),
+        Dependencies = layers.Dependencies is null
+            ? null
+            : Path.GetRelativePath(Environment.CurrentDirectory, layers.Dependencies),
+    };
+
+    /// <summary>
     /// Refuses an output inside the publish directory: it would be packaged, and the
     /// staging directory's random name would change the layer digests on every build.
+    /// Both paths are compared with their symbolic links resolved, so a publish
+    /// directory that is a link to the working directory is still caught.
     /// </summary>
     private static void RequireOutside(string publishDirectory, string path, string fix)
     {
         var full = Path.GetFullPath(path);
-        var relative = Path.GetRelativePath(publishDirectory, full);
+        var relative = Path.GetRelativePath(Physical(publishDirectory), Physical(full));
         var outside = relative == ".."
             || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
             || Path.IsPathRooted(relative);
@@ -63,6 +77,34 @@ internal static class Producer
         {
             throw new ProducerException($"{full} is inside the publish directory {publishDirectory}. {fix} outside it.");
         }
+    }
+
+    /// <summary>
+    /// The path with every symbolic link in it resolved. The part that doesn't exist yet,
+    /// such as an output about to be created, is kept as written below its nearest
+    /// existing ancestor.
+    /// </summary>
+    private static string Physical(string path)
+    {
+        var full = Path.GetFullPath(path);
+        var root = Path.GetPathRoot(full)!;
+        var resolved = root;
+        var parts = full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
+        for (var index = 0; index < parts.Length; index++)
+        {
+            var next = Path.Combine(resolved, parts[index]);
+            FileSystemInfo entry = Directory.Exists(next) ? new DirectoryInfo(next) : new FileInfo(next);
+            if (!entry.Exists)
+            {
+                return Path.Combine([resolved, .. parts[index..]]);
+            }
+
+            resolved = entry.LinkTarget is null
+                ? next
+                : Path.GetFullPath(entry.ResolveLinkTarget(returnFinalTarget: true)!.FullName);
+        }
+
+        return resolved;
     }
 
     private static void RequireImage(string image)

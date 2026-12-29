@@ -27,6 +27,7 @@ public sealed class CommandTests
                 "./App.deps.json", "./App.dll", "./App.runtimeconfig.json", "./Greeting.dll", "./appsettings.json",
             ],
             cli.StagedFiles);
+        Assert.All([arguments[11], arguments[13]], layer => Assert.False(Path.IsPathRooted(layer), layer));
         Assert.Contains("\"/app/App.dll\"", cli.Launch, StringComparison.Ordinal);
         Assert.Contains("DOTNET_gcServer", cli.Launch, StringComparison.Ordinal);
         Assert.False(Directory.Exists(Path.GetDirectoryName(arguments[9])), "the staging directory is removed");
@@ -72,7 +73,7 @@ public sealed class CommandTests
 
         var (status, _, error) = Run(
             "build", "api:v1", "--publish-dir", layout.Directory, "--platform", "linux/amd64",
-            "--launch", launch, "--arg", "--verbose");
+            "--launch", launch, "--arg=--verbose");
 
         Assert.Equal(1, status);
         Assert.Contains("--launch is authoritative", error, StringComparison.Ordinal);
@@ -110,6 +111,43 @@ public sealed class CommandTests
         Assert.Contains("is inside the publish directory", error, StringComparison.Ordinal);
         Assert.False(cli.Ran);
         Assert.False(Path.Exists(inside));
+    }
+
+    [Fact]
+    public void An_output_inside_the_publish_directory_is_refused_through_a_link()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "symbolic links need privileges on Windows");
+        using var layout = new PublishLayout().ConsoleApp();
+        using var cli = new FakeBrewlet();
+        var link = Path.Combine(layout.Root, "published-link");
+        Directory.CreateSymbolicLink(link, layout.Directory);
+        var inside = Path.Combine(layout.Directory, "oci");
+
+        var (status, _, error) = Run(
+            "build", "api:v1", "--publish-dir", link, "--platform", "linux/amd64",
+            "--store", inside, "--executable", cli.Executable);
+
+        Assert.Equal(1, status);
+        Assert.Contains("is inside the publish directory", error, StringComparison.Ordinal);
+        Assert.False(cli.Ran);
+    }
+
+    [Fact]
+    public void An_unreadable_file_is_reported_not_thrown()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix modes");
+        Assert.SkipWhen(Environment.UserName == "root", "root reads any file");
+        using var layout = new PublishLayout().ConsoleApp();
+        using var cli = new FakeBrewlet();
+        File.SetUnixFileMode(Path.Combine(layout.Directory, "App.runtimeconfig.json"), UnixFileMode.None);
+
+        var (status, _, error) = Run(
+            "build", "api:v1", "--publish-dir", layout.Directory, "--platform", "linux/amd64",
+            "--executable", cli.Executable);
+
+        Assert.Equal(1, status);
+        Assert.StartsWith("dotnet-brewlet: ", error, StringComparison.Ordinal);
+        Assert.False(cli.Ran);
     }
 
     [Fact]

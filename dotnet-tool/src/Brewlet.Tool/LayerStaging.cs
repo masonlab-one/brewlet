@@ -14,6 +14,9 @@ internal static class LayerStaging
         | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
         | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
 
+    private const UnixFileMode AnyExecute =
+        UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+
     private const UnixFileMode File0644 =
         UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
 
@@ -54,7 +57,7 @@ internal static class LayerStaging
             File.SetLastWriteTimeUtc(target, entry.LastWriteTimeUtc);
             if (!OperatingSystem.IsWindows())
             {
-                var executable = (File.GetUnixFileMode(entry.FullName) & UnixFileMode.UserExecute) != 0;
+                var executable = (File.GetUnixFileMode(entry.FullName) & AnyExecute) != 0;
                 File.SetUnixFileMode(target, executable ? Mode0755 : File0644);
             }
         }

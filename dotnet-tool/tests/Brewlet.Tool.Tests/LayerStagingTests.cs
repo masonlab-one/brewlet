@@ -59,6 +59,23 @@ public sealed class LayerStagingTests
             File.GetLastWriteTimeUtc(Path.Combine(layers.Application, "Greeting.dll")));
     }
 
+    [Theory]
+    [InlineData(UnixFileMode.GroupExecute)]
+    [InlineData(UnixFileMode.OtherExecute)]
+    public void Any_execute_bit_keeps_a_file_executable(UnixFileMode execute)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix modes");
+        using var layout = new PublishLayout().ConsoleApp().File("helper");
+        File.SetUnixFileMode(
+            Path.Combine(layout.Directory, "helper"),
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | execute);
+        var output = Directory.CreateDirectory(Path.Combine(layout.Root, "out")).FullName;
+
+        var layers = LayerStaging.Stage(PublishOutput.Read(layout.Directory, null), output);
+
+        Assert.Equal("rwxr-xr-x", Mode(Path.Combine(layers.Application, "helper")));
+    }
+
     [Fact]
     public void Refuses_symbolic_links()
     {

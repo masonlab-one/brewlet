@@ -65,14 +65,17 @@ What `build` does:
    AOT or single-file; package a Native AOT executable as a
    [native workload](native.md). Also refuses a staging directory, `--store`
    or `--result` inside the publish directory, because those files would be
-   packaged too: run the tool from outside it.
+   packaged too: run the tool from outside it. Symbolic links in these paths
+   are resolved first, so a publish directory that links to the working
+   directory is caught too.
 3. Copies every file byte for byte into two layers that both map to `/app`:
    the runtime, native and resource assets of NuGet packages listed in
    `*.deps.json`, and everything else (the application's assemblies,
    `.deps.json`, `.runtimeconfig.json`, configuration and content). Package
    assets change less often, so the layers cache separately. Symbolic links
-   are refused; files become `0644` (`0755` when executable) and directories
-   `0755` with a fixed time, so the same publish output gives the same digest.
+   are refused; files become `0644` (`0755` when any execute bit is set) and
+   directories `0755` with a fixed time, so the same publish output gives the
+   same digest.
 4. Writes `launch.json` with an empty `command` and `args` starting with
    `/app/<Entry>.dll`, because the runtime image's `ENTRYPOINT`
    (`/usr/bin/dotnet` in Microsoft's images) prefixes argv.
@@ -102,7 +105,8 @@ What `build` does:
 | `--push-result FILE` | `push` only: also write the CLI's JSON push result. |
 | `--insecure` | `push` only: explicitly permit plain HTTP, for a local test registry. |
 
-Refusals print `dotnet-brewlet: <reason>` and exit 1 before the CLI runs; usage
+Refusals, and files the tool can't read or write (permissions, a full disk),
+print `dotnet-brewlet: <reason>` and exit 1 before the CLI runs; usage
 errors exit 2; a CLI failure passes its exit status through. Launch contract
 violations keep the CLI's reason codes, such as `InvalidLaunchConfig` and
 `InvalidPlatform`, and the CLI validates the descriptor again when it builds.

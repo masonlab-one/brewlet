@@ -35,5 +35,11 @@ internal static class Program
             error.WriteLine($"dotnet-brewlet: {refused.Message}");
             return 1;
         }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            // An unreadable file or a full disk is the user's to fix, not a crash.
+            error.WriteLine($"dotnet-brewlet: {failure.Message}");
+            return 1;
+        }
     }
 }

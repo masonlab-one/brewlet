@@ -90,7 +90,8 @@ jobs:
                 release-notes/*) python=true ;;
                 release.json) python=true legal=true ;;
                 LICENSE.txt|NOTICE.txt) legal=true python=true website=true ;;
-                dotnet-tool/*) dotnet=true ;;
+                # The .NET check publishes this fixture and reads its global.json.
+                dotnet-tool/*|integration-tests/fixtures/dotnet/*) dotnet=true ;;
                 *.md) ;;
                 go.mod|go.sum|*.go|cmd/*|pkg/*|shim/*|kubernetes/*|provisioner/*|conformance/*|architecture/*) runtime ;;
                 examples/*) runtime; python=true ;;
@@ -98,8 +99,8 @@ jobs:
                 integration-tests/fixtures/python/*) producer=true e2e=true ;;
                 # The Maven producer check packages the Java fixture.
                 integration-tests/fixtures/java/*) producer=true ;;
-                # Example fixtures run in the weekly language example workflow, not PR validation.
-                integration-tests/fixtures/node/*|integration-tests/fixtures/dotnet/*|integration-tests/fixtures/php/*) ;;
+                # The Node and PHP fixtures run in the weekly language example workflow, not PR validation.
+                integration-tests/fixtures/node/*|integration-tests/fixtures/php/*) ;;
                 integration-tests/fixtures/*) producer=true e2e=true ;;
                 integration-tests/live-v2/*|integration-tests/e2e/*) python=true e2e=true ;;
                 scripts/*) go=true python=true legal=true ;;

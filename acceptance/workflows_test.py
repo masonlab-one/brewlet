@@ -188,9 +188,10 @@ class WorkflowTests(unittest.TestCase):
         expect(["integration-tests/fixtures/python/app/main.py"], {"producer", "e2e"}, ["python"])
         expect(["integration-tests/fixtures/check.py"], {"producer", "e2e"}, ["python"])
         expect(["integration-tests/fixtures/runtimes/python.Dockerfile"], {"producer", "e2e"})
-        # Java feeds the Maven producer check; the other examples run only in the weekly language-e2e.yml.
+        # Java feeds the Maven producer check; Node and PHP run only in the weekly language-e2e.yml.
         expect(["integration-tests/fixtures/java/app/pom.xml"], {"producer"}, ["java-kotlin"])
-        expect(["integration-tests/fixtures/dotnet/App/Program.cs"], set(), ["csharp"])
+        # The .NET producer check publishes the .NET fixture.
+        expect(["integration-tests/fixtures/dotnet/App/Program.cs"], {"dotnet"}, ["csharp"])
         expect(["integration-tests/fixtures/node/src/main.mjs"], set(), ["javascript-typescript"])
         expect(["integration-tests/fixtures/php/src/main.php"], set())
         expect(["integration-tests/live-v2/harness.py"], {"python", "e2e"}, ["python"])
